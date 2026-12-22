@@ -1,43 +1,46 @@
-# Zabbix DB & Server Monitoring Starter
+# Zabbix DB & Server Monitoring Starter (`Oracle` · `SQL Server` · `PostgreSQL` · `MySQL`)
 
-Practical reference layout for monitoring **production servers and databases** (`Linux`, `Windows`, `SQL Server`, `Oracle`, `MySQL`, `PostgreSQL`) with **Zabbix** — designed for **actionable alerts** and **low alert fatigue**.
+Production-oriented Zabbix monitoring starter covering **Linux/Windows hosts and all four major relational databases** — featuring an **importable Zabbix 6.4/7.0 YAML template**, **engine-specific SQL health checks**, **backup freshness monitoring**, and a **low-noise alert matrix**.
 
-> **Author:** Jean Amaral — Database Administrator & Zabbix Monitoring Specialist  
-> **Note:** All paths, macros, and thresholds are generic reference examples. Validate thresholds against each workload's real baseline.
+> **Author:** Jean Amaral — Senior Database Administrator & Zabbix Monitoring Specialist  
+> **Safety Note:** All paths, macros, and thresholds are reference examples. Always use least-privilege read-only monitoring accounts and tune thresholds to each workload's real baseline.
 
 ---
 
 ## What's Inside
 
-| File | Purpose |
-| :--- | :--- |
-| [`docs/alert_matrix.md`](docs/alert_matrix.md) | Clean severity taxonomy (`Disaster / High / Warning / Info`), recommended trigger expressions, hysteresis ideas, and first-response actions |
-| [`scripts/check_backup_age.sh`](scripts/check_backup_age.sh) | Lightweight check returning the age (in hours) of the newest verified backup file (`-1` if missing) for Zabbix Agent 2 |
-| [`userparameters/sql_health_checks.conf`](userparameters/sql_health_checks.conf) | Sample Zabbix Agent `UserParameter` config demonstrating clean custom monitoring without exposing secrets |
+| Area | File | Purpose |
+| :--- | :--- | :--- |
+| **Zabbix Template (YAML)** | [`templates/db_backup_age_template.yaml`](templates/db_backup_age_template.yaml) | Ready-to-import Zabbix 6.4+ template with macros, backup-age item, and 3 hysteresis triggers (`Warning`, `High`, `Disaster`) |
+| **Oracle DB Checks** | [`sql_checks/oracle_health.sql`](sql_checks/oracle_health.sql) | Tablespace usage (`%`), FRA usage, blocking sessions, and hours since last `COMPLETED` RMAN backup |
+| **SQL Server Checks** | [`sql_checks/sqlserver_health.sql`](sql_checks/sqlserver_health.sql) | Failed SQL Agent jobs (`24h`), blocking sessions, `Page Life Expectancy` (PLE), and `FULL`/`LOG` backup freshness |
+| **PostgreSQL Checks** | [`sql_checks/postgresql_health.sql`](sql_checks/postgresql_health.sql) | Connection saturation (`%`), cache hit ratio, long-running/idle-in-transaction queries, and `pg_stat_archiver` WAL failures |
+| **Alert Matrix** | [`docs/alert_matrix.md`](docs/alert_matrix.md) | Severity taxonomy (`Disaster / High / Warning / Info`), anti-flap guidance, and first-response actions |
+| **Custom Check Script** | [`scripts/check_backup_age.sh`](scripts/check_backup_age.sh) | Lightweight Bash check returning hours since newest verified backup file (`-1` if missing) |
+| **Agent 2 Config** | [`userparameters/sql_health_checks.conf`](userparameters/sql_health_checks.conf) | Safe `UserParameter` definitions for Zabbix Agent 2 (`UnsafeUserParameters=0`) |
 
 ---
 
 ## Monitoring Philosophy
 
-1. **Alert on symptoms and risk, not noise:** Every `High` or `Disaster` trigger must map to a clear action.
-2. **Use official Zabbix templates first:** Start with native templates (`Linux by Zabbix agent`, `MySQL by Zabbix agent 2`, `MSSQL by ODBC`, `Oracle by ODBC`) and add custom `UserParameter`s only for business/backup gaps.
-3. **Track backup freshness directly:** A running server with a silently broken backup job is a hidden outage.
-4. **Always add recovery expressions / hysteresis:** Avoid flapping alerts during normal batch windows or brief spikes.
+1. **Native templates first:** Start with official Zabbix templates (`Linux by Zabbix agent`, `Oracle by ODBC`, `MSSQL by ODBC`, `PostgreSQL by Zabbix agent 2`, `MySQL by Zabbix agent 2`), then layer custom SQL/backup checks where gaps exist.
+2. **Track backup freshness directly:** A running server with a silently broken RMAN/SQL/WAL backup is a hidden outage.
+3. **Eliminate alert fatigue:** Every `High` or `Disaster` trigger maps to a documented first-response step and uses recovery expressions/hysteresis.
 
 ---
 
-## Quick Integration
+## Quick Import
 
 1. Copy `scripts/check_backup_age.sh` to `/usr/local/bin/check_backup_age.sh` (`chmod 755`).
-2. Place `userparameters/sql_health_checks.conf` in `/etc/zabbix/zabbix_agent2.d/` and restart `zabbix-agent2`.
-3. Create an item using key `db.backup.age.hours[/var/backups/mysql]` (type: *Numeric (unsigned)* or *Numeric (float)*).
-4. Add triggers following [`docs/alert_matrix.md`](docs/alert_matrix.md).
+2. Copy `userparameters/sql_health_checks.conf` to `/etc/zabbix/zabbix_agent2.d/` and restart `zabbix-agent2`.
+3. Import `templates/db_backup_age_template.yaml` in **Zabbix UI → Data collection → Templates → Import**.
+4. Link the template to your DB hosts and override `{$BACKUP.DIR}` / `{$BACKUP.PATTERN}` macros per host.
 
 ---
 
 ## Resumo (PT-BR)
 
-Guia prático e sanitizado para **monitoramento de bancos de dados e servidores com Zabbix**, focado em alertas acionáveis (sem fadiga de alerta), matriz de severidade (`Disaster` a `Info`), verificação de **idade do último backup** e configuração segura de `UserParameter`.
+Starter prático em nível DBA/SRE para **monitoramento com Zabbix** cobrindo **Oracle DB, SQL Server, PostgreSQL e MySQL**, com **template YAML importável**, **queries de saúde específicas por SGBD** (tablespaces, FRA, RMAN, PLE, blocking, Agent jobs, WAL/archiver, cache hit ratio), script de idade de backup e matriz de severidade sem fadiga de alerta.
 
 ## License
 
